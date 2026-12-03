@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>ORBITAL</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#05071a;color:#e8ecff;
+  font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hide{display:none!important}
+.scr{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+  padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom);text-align:center;overflow:auto}
+.modal{background:rgba(3,4,16,.55);backdrop-filter:blur(8px)}
+h1{margin:0;font-size:clamp(40px,10vw,84px);font-weight:200;letter-spacing:.35em;padding-left:.35em;
+  background:linear-gradient(90deg,#7fe3ff,#b79bff,#ffd479);-webkit-background-clip:text;background-clip:text;color:transparent}
+h2{margin:0;font-weight:300;letter-spacing:.2em}
+p{margin:0 0 14px;opacity:.65;letter-spacing:.08em}
+.btn,#hud button{font:inherit;color:inherit;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.18);
+  border-radius:999px;padding:10px 28px;cursor:pointer;letter-spacing:.1em;backdrop-filter:blur(6px);transition:.2s}
+.btn:hover,#hud button:hover{background:rgba(255,255,255,.16);transform:translateY(-1px)}
+.btn.big{padding:14px 52px;font-size:1.1em;background:linear-gradient(135deg,rgba(127,227,255,.3),rgba(183,155,255,.3))}
+label{display:flex;gap:10px;align-items:center;font-size:1.05em;letter-spacing:.08em}
+input[type=checkbox]{width:20px;height:20px;accent-color:#9b8cff}
+#grid{display:grid;grid-template-columns:repeat(10,1fr);gap:8px;max-width:760px;width:100%}
+#grid button{aspect-ratio:1;font:inherit;color:inherit;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15);
+  border-radius:12px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:15px}
+#grid button small{font-size:9px;color:#ffd479;letter-spacing:1px;height:11px}
+#grid button:disabled{opacity:.3;cursor:default}
+#hud{position:fixed;top:calc(8px + env(safe-area-inset-top));left:12px;right:12px;display:flex;align-items:center;gap:14px;pointer-events:none}
+#hud *{pointer-events:auto}
+#hud button{padding:6px 14px;font-size:20px}
+#hud span{opacity:.75;letter-spacing:.15em;font-size:14px}
+#try{margin-left:auto}
+#hint{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:90%;
+  padding:10px 20px;border-radius:14px;background:rgba(10,12,40,.7);border:1px solid rgba(255,255,255,.15);
+  text-align:center;font-size:14px;letter-spacing:.04em;animation:fl 2.4s ease-in-out infinite;pointer-events:none}
+@keyframes fl{50%{transform:translateX(-50%) translateY(-5px)}}
+#wst{font-size:56px;color:#ffd479;letter-spacing:10px;text-shadow:0 0 24px rgba(255,212,121,.6)}
+#wst i{font-style:normal;opacity:.2}#wst i.on{opacity:1}
+.row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+#rot{display:none;position:fixed;inset:0;background:#05071a;align-items:center;justify-content:center;text-align:center;
+  font-size:20px;letter-spacing:.1em;z-index:99;padding:20px}
+@media (max-width:700px){#grid{grid-template-columns:repeat(5,1fr)}}
+#obj{margin-left:auto;color:#ffd479;font-size:13px}#try{margin-left:0}
+#gals{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;max-width:860px;width:100%}
+.gal{font:inherit;color:inherit;cursor:pointer;padding:14px 8px;border-radius:16px;display:flex;flex-direction:column;gap:6px;
+  background:linear-gradient(160deg,hsla(var(--h),80%,50%,.28),rgba(255,255,255,.04));border:1px solid hsla(var(--h),90%,65%,.5)}
+.gal small{opacity:.75;font-size:11px}.gal:disabled{opacity:.35;cursor:default}
+#wx{min-height:20px;line-height:1.6;max-width:420px}
+@media (max-width:700px){#gals{grid-template-columns:repeat(2,1fr)}#obj{font-size:11px}}
+
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud" class="hide">
+  <button id="bBack" aria-label="Menu">☰</button>
+  <span id="lvl"></span><span id="obj"></span><span id="try"></span>
+  <button id="bRest" aria-label="Recommencer">↺</button>
+</div>
+<div id="hint" class="hide"></div>
+
+<section id="menu" class="scr">
+  <h1>ORBITAL</h1>
+  <p>Guide la planète jusqu’à l’étoile</p>
+  <button id="bPlay" class="btn big">Jouer</button>
+  <button id="bLv" class="btn">Carte des galaxies</button>
+  <button id="bSet" class="btn">Paramètres</button>
+</section>
+
+<section id="map" class="scr hide">
+  <h2>Carte des galaxies</h2>
+  <div id="gals"></div>
+  <button class="btn" data-go="menu">Retour</button>
+</section>
+
+<section id="levels" class="scr hide">
+  <h2 id="lt"></h2>
+  <div id="grid"></div>
+  <button class="btn" data-go="map">Retour</button>
+</section>
+
+<section id="settings" class="scr hide">
+  <h2>Paramètres</h2>
+  <label><input type="checkbox" id="sMus"> Musique</label>
+  <label><input type="checkbox" id="sSfx"> Effets sonores</label>
+  <button id="bReset" class="btn">Effacer la progression</button>
+  <button class="btn" data-go="menu">Retour</button>
+</section>
+
+<section id="win" class="scr hide modal">
+  <h2 id="wt"></h2>
+  <div id="wst"></div><p id="wx"></p>
+  <div class="row"><button id="bRetry" class="btn">Rejouer</button><button id="bNext" class="btn big">Suivant</button></div>
+</section>
+
+<script>
+'use strict';
+/* ORBITAL — 10 galaxies, 100 niveaux (+10 secrets). Chaque niveau a son nom, son disposition (L), ses mécanismes et sa graine.
+   a attracteurs · m planètes mobiles · i planètes glacées · r répulseurs · b trous noirs · c cristaux rebondissants
+   o astéroïdes · e astéroïdes orbitaux · p paires de portails · q portails quantiques · h obstacles invisibles
+   s interrupteur (révèle l’étoile et les pièges) · k cristaux ◆ à récolter · f inversion de gravité (période en s) · t course */
+const GAL = [
+  { n: 'Solar Beginning', h: 45, rw: 'Sonde dorée' }, { n: 'Crystal Galaxy', h: 190, rw: 'Sonde cristal' },
+  { n: 'Dark Nebula', h: 270, rw: 'Sonde nébuleuse' }, { n: 'Frozen Universe', h: 205, rw: 'Sonde glacée' },
+  { n: 'Red Planet', h: 8, rw: 'Sonde écarlate' }, { n: 'Lost Galaxy', h: 150, rw: 'Sonde émeraude' },
+  { n: 'Gravity World', h: 305, rw: 'Sonde magenta' }, { n: 'Quantum Space', h: 170, rw: 'Sonde quantique' },
+  { n: 'Black Hole', h: 25, rw: 'Sonde ambrée' }, { n: 'Infinite Dimension', h: 330, rw: 'Sonde infinie' }];
+const LV = [
+  // 1 — Solar Beginning : gravité et trajectoires
+  { n: 'Premier tir', a: 1, L: 0 }, { n: 'Courbure', a: 1, L: 1 }, { n: 'Fronde', a: 2, L: 2 }, { n: 'Duo', a: 2, L: 3 },
+  { n: 'Danger', a: 1, o: 1, L: 4 }, { n: 'Entre deux', a: 2, o: 2, L: 5 }, { n: 'Répulsion', a: 1, r: 1, L: 0 },
+  { n: 'Récolte', a: 2, k: 2, L: 1 }, { n: 'Course', a: 2, o: 1, t: 1, L: 2 }, { n: 'Gardien', a: 3, o: 2, k: 1, L: 3 },
+  // 2 — Crystal Galaxy : cristaux, rebonds, chemins multiples
+  { n: 'Premier cristal', a: 1, c: 1, L: 0 }, { n: 'Rebond', a: 1, c: 2, L: 2 }, { n: 'Miroir', a: 2, c: 2, L: 4 },
+  { n: 'Prisme', a: 2, c: 3, L: 1 }, { n: 'Gemmes', a: 2, c: 2, k: 3, L: 5 }, { n: 'Éclats', a: 1, c: 4, o: 1, L: 3 },
+  { n: 'Chemin double', a: 3, c: 3, L: 6 }, { n: 'Cristallin', a: 2, c: 3, t: 1, L: 2 }, { n: 'Facettes', a: 3, c: 4, k: 2, L: 0 },
+  { n: 'Cœur de cristal', a: 3, c: 5, o: 1, k: 3, L: 1 },
+  // 3 — Dark Nebula : zones obscures, étoile cachée, pièges invisibles
+  { n: 'Pénombre', a: 2, h: 1, s: 1, L: 0 }, { n: 'Brume', a: 2, h: 2, s: 1, L: 2 }, { n: 'Interrupteur', a: 1, h: 2, s: 1, L: 4 },
+  { n: 'Étoile cachée', a: 3, h: 2, s: 1, L: 1 }, { n: 'Ombres mobiles', a: 2, e: 1, h: 2, s: 1, L: 5 }, { n: 'Nébuleuse noire', a: 3, h: 3, s: 1, L: 3 },
+  { n: 'Relais obscur', a: 2, h: 2, s: 1, k: 2, L: 6 }, { n: 'Lueur', a: 3, h: 3, s: 1, t: 1, L: 0 }, { n: 'Mirages', a: 3, h: 4, s: 1, c: 1, L: 2 },
+  { n: 'Cœur sombre', a: 4, h: 4, s: 1, k: 2, L: 1 },
+  // 4 — Frozen Universe : planètes glacées qui font rebondir
+  { n: 'Glace vive', i: 1, a: 1, L: 0 }, { n: 'Banquise', i: 2, L: 2 }, { n: 'Ricochet polaire', i: 2, a: 1, L: 4 },
+  { n: 'Aurore', i: 1, a: 2, o: 1, L: 1 }, { n: 'Givre', i: 3, a: 1, L: 5 }, { n: 'Cristaux gelés', i: 2, c: 2, a: 1, k: 2, L: 3 },
+  { n: 'Blizzard', i: 2, a: 2, o: 2, L: 6 }, { n: 'Zéro absolu', i: 3, a: 1, t: 1, L: 2 }, { n: 'Glacier', i: 3, a: 2, k: 3, L: 0 },
+  { n: 'Cœur de glace', i: 4, a: 2, o: 2, k: 2, L: 1 },
+  // 5 — Red Planet : planètes mobiles, météorites
+  { n: 'Orbite rouge', m: 1, a: 1, L: 0 }, { n: 'Danse', m: 2, L: 2 }, { n: 'Météorites', m: 1, e: 2, L: 4 },
+  { n: 'Pluie rouge', a: 1, e: 3, L: 1 }, { n: 'Champ mouvant', m: 2, a: 1, e: 1, L: 5 }, { n: 'Tempête', m: 2, e: 3, L: 3 },
+  { n: 'Course martienne', m: 2, a: 1, t: 1, L: 6 }, { n: 'Poussière', m: 3, e: 2, k: 2, L: 2 }, { n: 'Cratères', m: 2, a: 2, e: 3, L: 0 },
+  { n: 'Mars en feu', m: 3, a: 2, e: 3, k: 3, L: 1 },
+  // 6 — Lost Galaxy : portails et passages secrets
+  { n: 'Perdue', p: 1, a: 1, L: 0 }, { n: 'Passage', p: 1, o: 2, L: 2 }, { n: 'Raccourci', p: 1, a: 2, L: 4 },
+  { n: 'Labyrinthe', p: 1, o: 3, a: 1, L: 1 }, { n: 'Deux portes', p: 2, a: 1, L: 5 }, { n: 'Passage secret', p: 2, o: 2, k: 1, L: 3 },
+  { n: 'Miroirs perdus', p: 2, c: 2, a: 1, L: 6 }, { n: 'Détour', p: 2, o: 3, t: 1, L: 2 }, { n: 'Réseau', p: 2, a: 2, o: 2, k: 2, L: 0 },
+  { n: 'Ruine', p: 3, a: 1, o: 2, k: 2, L: 1 },
+  // 7 — Gravity World : gravité inversée, multiple, mobile
+  { n: 'Inversion', f: 3, a: 1, L: 0 }, { n: 'Pôles', r: 2, a: 1, L: 2 }, { n: 'Va-et-vient', f: 2.5, a: 2, L: 4 },
+  { n: 'Double gravité', f: 3, r: 1, a: 1, L: 1 }, { n: 'Marée', f: 2, m: 1, a: 1, L: 5 }, { n: 'Anti-poids', r: 2, m: 1, a: 1, L: 3 },
+  { n: 'Pulsation', f: 2, r: 1, a: 2, t: 1, L: 6 }, { n: 'Chaos doux', f: 2.5, m: 2, r: 1, L: 2 }, { n: 'Contre-courant', f: 2, r: 2, a: 2, k: 2, L: 0 },
+  { n: 'Centre de gravité', f: 2, m: 2, r: 2, a: 1, k: 2, L: 1 },
+  // 8 — Quantum Space : portails quantiques (la trajectoire tourne de 90°)
+  { n: 'Saut quantique', p: 1, q: 1, a: 1, L: 0 }, { n: 'Décalage', p: 1, q: 1, o: 2, L: 2 }, { n: 'Superposition', p: 2, q: 1, a: 1, L: 4 },
+  { n: 'Intrication', p: 2, q: 1, o: 2, L: 1 }, { n: 'Probabilité', p: 1, q: 1, f: 3, a: 2, L: 5 }, { n: 'Écho', p: 2, q: 1, k: 2, a: 1, L: 3 },
+  { n: 'Observateur', p: 2, q: 1, h: 2, s: 1, L: 6 }, { n: 'Fenêtre de phase', p: 1, q: 1, e: 2, t: 1, L: 2 }, { n: 'Cascade', p: 3, q: 1, a: 1, k: 2, L: 0 },
+  { n: 'Singularité quantique', p: 3, q: 1, f: 3, o: 2, k: 2, L: 1 },
+  // 9 — Black Hole : trous noirs, fortes attractions
+  { n: 'Horizon', b: 1, L: 0 }, { n: 'Fronde noire', b: 1, a: 1, L: 2 }, { n: 'Spirale', b: 1, o: 2, L: 4 },
+  { n: 'Lentille', b: 1, a: 2, L: 1 }, { n: 'Jumeaux sombres', b: 2, L: 5 }, { n: 'Disque', b: 1, m: 1, e: 2, L: 3 },
+  { n: 'Marée noire', b: 2, a: 1, t: 1, L: 6 }, { n: 'Trou de ver', b: 1, p: 1, o: 2, L: 2 }, { n: 'Singularité', b: 2, a: 1, k: 2, L: 0 },
+  { n: 'Gouffre', b: 2, m: 1, o: 2, k: 2, L: 1 },
+  // 10 — Infinite Dimension : combinaison de tous les mécanismes
+  { n: 'Infini I', a: 1, c: 1, i: 1, p: 1, L: 0 }, { n: 'Spectre', h: 2, s: 1, c: 2, m: 1, L: 2 }, { n: 'Prisme gelé', i: 2, c: 2, f: 3, k: 2, L: 4 },
+  { n: 'Horizon quantique', b: 1, p: 1, q: 1, e: 2, L: 1 }, { n: 'Labyrinthe stellaire', p: 2, q: 1, o: 3, r: 1, k: 2, L: 5 },
+  { n: 'Ombre noire', b: 1, h: 3, s: 1, m: 1, L: 3 }, { n: 'Chronos', f: 2, m: 2, c: 2, t: 1, L: 6 },
+  { n: 'Convergence', b: 1, i: 2, r: 1, p: 1, k: 2, L: 2 }, { n: 'Dernier mirage', h: 3, s: 1, c: 2, i: 1, b: 1, k: 2, L: 0 },
+  { n: 'Dimension infinie', b: 1, i: 1, c: 2, m: 2, p: 1, q: 1, f: 3, h: 2, s: 1, k: 2, L: 1 }
+];
+LV.forEach((s, i) => s.id = (i / 10 | 0) + 1 + '-' + (i % 10 + 1));
+// Niveaux secrets (bonus) : un par galaxie, plus durs que le dernier niveau ; débloqués avec 7 ✦ sur 10 dans la galaxie.
+const SEC = GAL.map((G, g) => { const b = LV[g * 10 + 9]; return { ...b, n: 'Secret · ' + G.n, id: 'S' + (g + 1), a: (b.a || 0) + 1, o: (b.o || 0) + 1, k: Math.max(b.k || 0, 2), L: (b.L + 3) % 7 }; });
+const LVS = LV.concat(SEC);
+const AT = /*AT*/[[0,6.2047,220],[0,0.3403,290],[0,5.524,220],[4,4.2673,150],[1,2.906,290],[1,6.0999,220],[1,0.0524,290],[0,1.8588,150],[0,5.7596,360],[1,5.0266,290],[0,6.1261,360],[0,5.9167,360],[0,3.6128,220],[0,0.8901,220],[0,5.8643,220],[0,4.2412,220],[0,4.1888,150],[0,6.1785,290],[0,0.0785,290],[1,0.8901,150],[0,4.0841,150],[0,6.0999,290],[0,3.8746,220],[0,6.2308,220],[0,5.812,220],[0,6.0214,150],[0,3.3772,220],[0,0.9163,150],[0,6.1785,290],[0,0.1309,360],[0,6.1261,290],[0,4.8957,150],[0,2.618,360],[0,1.1519,220],[0,0.3142,220],[0,4.6339,290],[0,3.8485,360],[0,5.7596,150],[1,4.8171,150],[1,5.9952,150],[0,6.0999,220],[0,5.7072,360],[1,3.0892,290],[1,0.5236,290],[0,4.9218,220],[0,4.66,290],[0,3.2463,360],[4,0.4974,150],[2,0.1571,290],[3,5.3407,150],[0,0.2094,290],[7,6.0738,290],[0,4.1103,220],[0,0.2356,290],[0,5.5502,290],[1,5.524,290],[0,3.5343,360],[8,6.0476,290],[1,0.4712,220],[0,0.7592,220],[0,0.1571,360],[2,5.4978,360],[0,3.5605,290],[0,0.576,360],[1,6.2047,220],[0,4.6077,290],[0,3.8485,290],[1,5.812,290],[2,6.2308,360],[2,0.8901,360],[0,0.4974,220],[278,0.2618,290],[0,2.9583,220],[304,6.1523,290],[0,5.8381,290],[2,4.4506,290],[353,3.5081,290],[241,0.3142,290],[0,0.0785,220],[210,0.288,150],[0,0.3665,220],[1,0.1309,290],[0,2.8536,290],[0,1.5446,290],[0,4.8171,290],[0,2.8013,220],[0,2.4086,220],[1,0.0262,220],[0,5.6025,220],[0,0.5236,220],[0,0.5498,220],[1,6.2047,150],[0,3.4558,290],[0,0.8639,220],[2,5.6025,290],[0,4.3721,290],[0,3.1416,220],[0,4.7648,360],[0,0.5236,150],[1,6.1261,290],[1,4.7386,150],[2,4.0317,150],[0,2.9845,150],[0,1.2566,150],[0,4.1888,150],[0,3.639,290],[0,2.6965,220],[1,3.0369,150],[0,3.4296,290],[3,4.2673,220]];
+if (typeof window === 'undefined') module.exports = { GAL, LV, LVS, AT };
+
+</script>
+<script>
+'use strict';
+/* ORBITAL — moteur. Les niveaux sont dans levels.js (GAL, LVS, AT). */
+const W = 1000, H = 600, K = 2e6, PR = 5, DT = 1 / 120, PWS = [150, 220, 290, 360];
+const LAY = [[[70, 300], [920, 300]], [[70, 110], [920, 500]], [[70, 500], [920, 110]], [[500, 550], [500, 50]], [[920, 300], [80, 300]], [[150, 550], [880, 70]], [[900, 520], [100, 80]]];
+
+/* ---------- Logique pure : physique, objectifs, génération ---------- */
+function rng(s) { return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const pos = (o, t) => o.w ? { x: o.cx + Math.cos(o.w * t + o.ph) * o.R, y: o.cy + Math.sin(o.w * t + o.ph) * o.R } : o;
+function bounce(s, c, r) { const dx = s.x - c.x, dy = s.y - c.y, d = Math.hypot(dx, dy) || 1, nx = dx / d, ny = dy / d, v = s.vx * nx + s.vy * ny;
+  if (v < 0) { s.vx -= 2 * v * nx; s.vy -= 2 * v * ny; } s.x = c.x + nx * (r + PR + 1); s.y = c.y + ny * (r + PR + 1); }
+/* Un pas. Retourne null | 'crash' | 'win' | 'out'. La victoire exige l'objectif complet. */
+function step(L, s) {
+  let ax = 0, ay = 0; const fs = L.fl && Math.floor(s.t / L.fl) % 2 ? -1 : 1;
+  for (const b of L.pl) { const c = pos(b, s.t), dx = c.x - s.x, dy = c.y - s.y, d2 = dx * dx + dy * dy, d = Math.sqrt(d2);
+    if (d < b.r + PR) { if (b.ice) { bounce(s, c, b.r); continue; } return 'crash'; }
+    const a = fs * K * b.m / (d2 + 900) / d; ax += dx * a; ay += dy * a; }
+  for (const o of L.cr) if (Math.hypot(o.x - s.x, o.y - s.y) < o.r + PR) bounce(s, o, o.r);
+  for (const o of L.ob) { const p = pos(o, s.t); if (Math.hypot(p.x - s.x, p.y - s.y) < o.r + PR) { o.seen = 1; return 'crash'; } }
+  L.cs.forEach((c, i) => { if (!(s.cm >> i & 1) && Math.hypot(c.x - s.x, c.y - s.y) < 16) { s.cm |= 1 << i; s.ev = c.b ? 2 : 1; } });
+  if (L.sw && !s.sw && Math.hypot(L.sw.x - s.x, L.sw.y - s.y) < 18) { s.sw = 1; s.ev = 3; }
+  if (s.cd > 0) s.cd -= DT; else for (const p of L.po) if (Math.hypot(p.x - s.x, p.y - s.y) < 20) {
+    const q = L.po[p.pair]; if (q.rot) { const u = s.vx; s.vx = -s.vy * q.rot; s.vy = u * q.rot; }
+    const v = Math.hypot(s.vx, s.vy) || 1; s.x = q.x + s.vx / v * 26; s.y = q.y + s.vy / v * 26; s.cd = .4; s.ev = 4; break; }
+  if (Math.hypot(L.star.x - s.x, L.star.y - s.y) < L.star.r + PR - 1 && (s.cm & L.req) === L.req && (!L.sw || s.sw) && (!L.lim || s.t <= L.lim)) return 'win';
+  s.vx += ax * DT; s.vy += ay * DT; s.x += s.vx * DT; s.y += s.vy * DT; s.t += DT;
+  if (s.x < -80 || s.x > W + 80 || s.y < -80 || s.y > H + 80) return 'out';
+  return null;
+}
+const newState = (L, a, p) => ({ x: L.start.x, y: L.start.y, vx: Math.cos(a) * p, vy: Math.sin(a) * p, t: 0, cd: 0, cm: 0, sw: 0 });
+function sim(L, a, p, o) { const s = newState(L, a, p); let r = null;
+  for (let i = 0; i < 1700 && !r; i++) { r = step(L, s); if (o && o.pts && i % 6 === 0) o.pts.push({ x: s.x, y: s.y }); }
+  if (o) o.t = s.t; return r || 'time'; }
+function solve(L) { const out = [], N = 240; for (const p of PWS) { let prev = false;
+  for (let j = 0; j <= N; j++) { const a = j / N * 6.2832, ok = sim(L, a, p) === 'win'; if (ok && prev) out.push([a, p]); prev = ok; } } return out; }
+const direct = L => { const a = Math.atan2(L.star.y - L.start.y, L.star.x - L.start.x); return PWS.some(p => sim(L, a, p) === 'win'); };
+
+/* Génère le niveau idx (0..99 principaux, 100..109 secrets). Chaque niveau : disposition, graine et mécanismes propres.
+   Objectifs (cristaux, interrupteur, chrono) et pièges invisibles sont placés autour d'une solution vérifiée. */
+function gen(idx, pre) {
+  const s = LVS[idx];
+  for (let at = pre ? pre[0] : 0; at < 500; at++) {
+    const R = rng((idx + 1) * 7919 + at * 104729 + 13), r = (lo, hi) => lo + R() * (hi - lo), cl = (v, a, b) => Math.min(b, Math.max(a, v)), [A, B] = LAY[s.L || 0];
+    const L = { idx, s, id: s.id, start: { x: cl(A[0] + r(-15, 15), 50, 950), y: cl(A[1] + r(-15, 15), 50, 550) },
+      star: { x: cl(B[0] + r(-15, 15), 50, 950), y: cl(B[1] + r(-15, 15), 50, 550), r: 22 }, pl: [], ob: [], cr: [], po: [], cs: [], sw: null, fl: s.f || 0, lim: 0, req: 0 };
+    const tk = [[L.start.x, L.start.y, 60], [L.star.x, L.star.y, 70]], mk = (n, f) => { for (let i = 0; i < (n || 0); i++) f(i); };
+    const put = (rad, pad) => { for (let k = 0; k < 80; k++) { const x = r(110, 890), y = r(60, 540);
+      if (tk.every(t => Math.hypot(t[0] - x, t[1] - y) > t[2] + rad + pad)) { tk.push([x, y, rad]); return { x, y }; } } return null; };
+    const sg = () => R() < .5 ? 1 : -1;
+    mk(s.a, () => { const m = r(.6, 1.8), rad = 12 + 9 * m, p = put(rad, 30); if (p) L.pl.push({ ...p, m, r: rad, h: R() }); });
+    mk(s.m, () => { const m = r(.7, 1.4), rad = 12 + 9 * m, p = put(rad + 70, 25); if (p) L.pl.push({ m, r: rad, h: R(), cx: p.x, cy: p.y, R: r(40, 70), w: r(.4, .9) * sg(), ph: r(0, 6.28) }); });
+    mk(s.i, () => { const m = r(.8, 1.5), rad = 14 + 8 * m, p = put(rad, 30); if (p) L.pl.push({ ...p, m, r: rad, ice: 1 }); });
+    mk(s.r, () => { const m = -r(.8, 1.4), rad = 12 - 9 * m, p = put(rad, 30); if (p) L.pl.push({ ...p, m, r: rad }); });
+    mk(s.b, () => { const p = put(30, 40); if (p) L.pl.push({ ...p, m: r(4, 5.5), r: 15, bh: 1 }); });
+    mk(s.c, () => { const rad = r(16, 24), p = put(rad, 20); if (p) L.cr.push({ ...p, r: rad }); });
+    mk(s.o, () => { const rad = r(11, 20), p = put(rad, 20); if (p) L.ob.push({ ...p, r: rad }); });
+    mk(s.e, () => { const rad = r(11, 18), p = put(rad + 60, 20); if (p) L.ob.push({ cx: p.x, cy: p.y, R: r(35, 60), w: r(.5, 1.3) * sg(), ph: r(0, 6.28), r: rad }); });
+    mk(s.p, i => { const p = put(20, 40), q = put(20, 40); if (p && q) { const k = L.po.length, rot = s.q ? sg() : 0;
+      L.po.push({ ...p, pair: k + 1, i, rot }, { ...q, pair: k, i, rot: -rot }); } });
+    let a, pw;
+    if (pre) { a = pre[1]; pw = pre[2]; } else { const S = solve(L); if (!S.length) continue; [a, pw] = S[S.length >> 1]; a = +a.toFixed(4); }
+    const o = { pts: [] }; if (sim(L, a, pw, o) !== 'win') continue;
+    const items = []; if (s.s) items.push('sw'); mk(s.k, () => items.push('k')); items.push('b'); const P = o.pts;
+    items.forEach((t, j) => { const q = P[Math.floor(P.length * (j + 1) / (items.length + 1))], c = { x: q.x, y: q.y };
+      if (t === 'sw') L.sw = c; else { L.cs.push({ ...c, b: t === 'b' ? 1 : 0 }); if (t === 'k') L.req |= 1 << (L.cs.length - 1); } });
+    mk(s.h, () => { for (let k = 0; k < 80; k++) { const rad = r(14, 22), x = r(130, 870), y = r(70, 530), dm = Math.min(...P.map(q => Math.hypot(q.x - x, q.y - y)));
+      if (tk.every(t => Math.hypot(t[0] - x, t[1] - y) > t[2] + rad + 20) && dm > rad + 34 && dm < 130) { L.ob.push({ x, y, r: rad, hid: 1 }); tk.push([x, y, rad]); break; } } });
+    if (s.t) L.lim = o.t * 1.35 + .6;
+    if (sim(L, a, pw) !== 'win' || sim(L, a - .006, pw) !== 'win') continue;
+    if (idx >= 3 && direct(L)) continue;
+    L.sol = [a, pw]; L.at = at; return L;
+  }
+  throw new Error('niveau ' + idx);
+}
+
+if (typeof window === 'undefined') module.exports = { gen, sim, step, solve, direct };
+else {
+  addEventListener('error', e => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:999;background:#300;color:#fff;padding:8px;font:12px monospace';
+    d.textContent = 'Erreur : ' + e.message + ' (' + (e.lineno || '?') + ')'; document.body.appendChild(d); });
+  if (document.readyState === 'loading') addEventListener('DOMContentLoaded', init); else init();
+}
+
+/* ---------- Jeu : interface, rendu, audio ---------- */
+function init() {
+  const $ = id => document.getElementById(id), cv = $('c'), g = cv.getContext('2d');
+  let S = { st: {}, cs: {}, rw: 0, mus: 1, sfx: 1 };
+  try { Object.assign(S, JSON.parse(localStorage.getItem('orbital2'))); } catch (e) {}
+  const save = () => { try { localStorage.setItem('orbital2', JSON.stringify(S)); } catch (e) {} };
+  let scr = 'menu', L = null, cur = 0, tries = 0, P = null, aim = null, parts = [], trail = [], endT = 0, clock = 0, D = 1, sc = 1, ox = 0, oy = 0, rot = false;
+  const BG = Array.from({ length: 160 }, () => ({ x: Math.random(), y: Math.random(), z: Math.random() * 1.5 + .3, ph: Math.random() * 6 }));
+  const HINTS = { '1-1': 'Glisse en arrière puis relâche : la planète part dans la direction opposée', '1-2': 'Les planètes courbent ta trajectoire — utilise leur gravité !',
+    '1-5': 'Évite les astéroïdes', '1-7': 'Les planètes magenta repoussent', '1-8': 'Ramasse les cristaux ◆ avant de toucher l’étoile', '1-9': 'Course : le temps est limité',
+    '2-1': 'Les cristaux transparents te font rebondir', '3-1': 'Touche l’interrupteur ● : il révèle l’étoile et les pièges', '4-1': 'Les planètes glacées te font rebondir',
+    '5-1': 'Les planètes mobiles : choisis ton moment', '6-1': 'Entre dans un portail, tu sors par son jumeau', '7-1': 'La gravité s’inverse périodiquement',
+    '8-1': 'Un portail quantique fait tourner ta trajectoire de 90°', '9-1': 'Attention aux trous noirs : attraction extrême' };
+  const done = i => (S.st[LVS[i].id] || 0) > 0, cnt = G => { let c = 0; for (let i = G * 10; i < G * 10 + 10; i++) c += S.cs[LVS[i].id] ? 1 : 0; return c; };
+  const open = i => i >= 100 ? cnt(i - 100) >= 7 : i === 0 || done(i - 1);
+  const phue = () => S.rw ? GAL[S.rw - 1].h : 190;
+
+  /* Audio procédural */
+  let ac, mg, sg, lp;
+  const vol = () => { if (ac) { mg.gain.value = S.mus ? .16 : 0; sg.gain.value = S.sfx ? .45 : 0; } };
+  const note = (f, t, d, type, v, dst) => { const o = ac.createOscillator(), e = ac.createGain(); o.type = type; o.frequency.value = f;
+    e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(v, t + d * .35); e.gain.linearRampToValueAtTime(0, t + d); o.connect(e); e.connect(dst); o.start(t); o.stop(t + d + .1); };
+  function audio() { if (ac) return; const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    ac = new AC(); mg = ac.createGain(); sg = ac.createGain(); lp = ac.createBiquadFilter(); lp.frequency.value = 1400; lp.connect(mg); mg.connect(ac.destination); sg.connect(ac.destination); vol();
+    const ch = [[220, 261.6, 329.6], [174.6, 220, 261.6], [196, 246.9, 293.7], [164.8, 196, 246.9]], pent = [523, 587, 659, 784, 880]; let i = 0;
+    const bar = () => { const t = ac.currentTime + .05; ch[i++ % 4].forEach(f => { note(f, t, 7, 'sine', .22, lp); note(f / 2, t, 7, 'triangle', .1, lp); });
+      for (let k = 0; k < 3; k++) note(pent[Math.random() * 5 | 0], t + Math.random() * 5, 3, 'sine', .07, lp); }; bar(); setInterval(bar, 6000); }
+  function sfx(k) { if (!ac || !S.sfx) return; const t = ac.currentTime;
+    if (k === 'crash') { const b = ac.createBuffer(1, 17640, 44100), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+      const s = ac.createBufferSource(), f = ac.createBiquadFilter(); f.frequency.value = 700; s.buffer = b; s.connect(f); f.connect(sg); s.start(t); return; }
+    if (k === 'win') { [523, 659, 784, 1047].forEach((f, i) => note(f, t + i * .11, .7, 'triangle', .3, sg)); return; }
+    const o = ac.createOscillator(), e = ac.createGain(), [a, b] = k === 'launch' ? [200, 640] : k === 'portal' ? [900, 300] : [500, 900]; o.type = 'sine';
+    o.frequency.setValueAtTime(a, t); o.frequency.exponentialRampToValueAtTime(b, t + .25); e.gain.setValueAtTime(.3, t); e.gain.exponentialRampToValueAtTime(.001, t + .3); o.connect(e); e.connect(sg); o.start(t); o.stop(t + .32); }
+
+  /* Interface : menu, carte des galaxies, niveaux, paramètres, victoire */
+  const show = id => { scr = id; ['menu', 'map', 'levels', 'settings', 'win'].forEach(s => $(s).classList.toggle('hide', s !== id));
+    $('hud').classList.toggle('hide', id !== 'play' && id !== 'win'); if (id !== 'play') $('hint').classList.add('hide'); };
+  function mapScr() { const m = $('gals'); m.innerHTML = ''; GAL.forEach((G, k) => { let c = 0, st = 0; for (let i = k * 10; i < k * 10 + 10; i++) { c += done(i) ? 1 : 0; st += S.st[LVS[i].id] || 0; }
+    const d = document.createElement('button'); d.className = 'gal'; d.disabled = k > 0 && !done(k * 10 - 1); d.style.setProperty('--h', G.h);
+    d.innerHTML = '<b>' + (d.disabled ? '🔒 ' : '') + (k + 1) + '. ' + G.n + '</b><small>' + c + '/10 · ★' + st + '/30 · ✦' + cnt(k) + '/10</small>'; d.onclick = () => lvScr(k); m.appendChild(d); }); show('map'); }
+  function lvScr(k) { $('lt').textContent = (k + 1) + ' · ' + GAL[k].n; const G = $('grid'); G.innerHTML = '';
+    for (let i = k * 10; i < k * 10 + 11; i++) { const j = i === k * 10 + 10 ? 100 + k : i; if (j >= 100 && !open(j) && cnt(k) < 3) continue;
+      const b = document.createElement('button'); b.disabled = !open(j); const id = LVS[j].id;
+      b.innerHTML = (j >= 100 ? '✦' : id.split('-')[1]) + '<small>' + '★'.repeat(S.st[id] || 0) + (S.cs[id] ? '✦' : '') + '</small>'; b.title = LVS[j].n; b.onclick = () => start(j); G.appendChild(b); }
+    show('levels'); }
+  const stars = k => [1, 2, 3].map(i => '<i class="' + (i <= k ? 'on' : '') + '">★</i>').join('');
+  document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { audio(); b.dataset.go === 'map' ? mapScr() : show(b.dataset.go); });
+  $('bPlay').onclick = () => { audio(); let n = 0; while (n < 99 && done(n)) n++; start(n); };
+  $('bLv').onclick = () => { audio(); mapScr(); };
+  $('bSet').onclick = () => { audio(); $('sMus').checked = !!S.mus; $('sSfx').checked = !!S.sfx; show('settings'); };
+  $('sMus').onchange = e => { S.mus = +e.target.checked; save(); vol(); }; $('sSfx').onchange = e => { S.sfx = +e.target.checked; save(); vol(); };
+  $('bReset').onclick = () => { if (confirm('Effacer toute la progression ?')) { S = { st: {}, cs: {}, rw: 0, mus: S.mus, sfx: S.sfx }; save(); } };
+  $('bBack').onclick = () => mapScr();
+  $('bRest').onclick = () => { if (scr === 'play') { tries = 0; resetProbe(); upd(); } };
+  $('bRetry').onclick = () => start(cur);
+  $('bNext').onclick = () => cur < 99 ? start(cur + 1) : mapScr();
+
+  function start(i) { cur = i; L = gen(i, AT[i]); tries = 0; parts = []; resetProbe(); show('play'); upd();
+    const h = $('hint'), t = HINTS[L.id]; if (t) { h.textContent = t; h.classList.remove('hide'); } else h.classList.add('hide'); }
+  const resetProbe = () => { P = { x: L.start.x, y: L.start.y, fly: false, cm: 0, sw: 0 }; trail = []; aim = null; };
+  const bits = v => { let c = 0; for (; v; v >>= 1) c += v & 1; return c; };
+  function upd() { $('lvl').textContent = (L.id[0] === 'S' ? 'SECRET ' : 'NIVEAU ') + L.id + ' · ' + L.s.n.toUpperCase(); $('try').textContent = 'ESSAIS ' + tries; objt(); }
+  function objt() { const s = L.s, t = []; if (L.sw) t.push((P.sw || L.rev ? '✔ ' : '') + 'Interrupteur ●'); if (L.req) t.push('◆ ' + bits(P.cm & L.req) + '/' + bits(L.req));
+    t.push('Étoile' + (L.lim ? ' en ' + L.lim.toFixed(0) + ' s' : '')); const x = t.join(' → '); if ($('obj').textContent !== x) $('obj').textContent = x; }
+  const burst = (x, y, n, hue, sp) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = Math.random() * sp; parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: 1, c: hue + Math.random() * 30, s: 1 + Math.random() * 2.5 }); } };
+
+  /* Entrées souris / tactile */
+  const wp = e => rot ? { x: (e.clientY * D - oy) / sc, y: H - (e.clientX * D - ox) / sc } : { x: (e.clientX * D - ox) / sc, y: (e.clientY * D - oy) / sc };
+  cv.addEventListener('pointerdown', e => { audio(); if (scr === 'play' && !P.fly && !endT) { aim = wp(e); cv.setPointerCapture(e.pointerId); } });
+  cv.addEventListener('pointermove', e => { if (aim) aim = wp(e); });
+  const aimVec = () => { const dx = L.start.x - aim.x, dy = L.start.y - aim.y, len = Math.hypot(dx, dy); return { ang: Math.atan2(dy, dx), len, pw: 120 + Math.min(Math.max((len - 15) / 130, 0), 1) * 280 }; };
+  const launch = (a, p) => { P = Object.assign(newState(L, a, p), { fly: true }); tries++; trail = []; upd(); sfx('launch'); $('hint').classList.add('hide'); };
+  cv.addEventListener('pointerup', () => { if (!aim) return; const v = aimVec(); aim = null; if (v.len >= 15) launch(v.ang, v.pw); });
+
+  /* Fin de tir : la réussite n'est déclarée que si step() renvoie 'win' (objectif complet) */
+  function finish(res) { const fx = P.x, fy = P.y, bonus = L.cs.findIndex(c => c.b), got = bonus >= 0 && (P.cm >> bonus & 1); P.fly = false;
+    if (res === 'win') { burst(L.star.x, L.star.y, 90, 45, 260); sfx('win'); const k = tries <= 1 ? 3 : tries <= 3 ? 2 : 1;
+      S.st[L.id] = Math.max(S.st[L.id] || 0, k); if (got) S.cs[L.id] = 1; if (cur < 100 && cur % 10 === 9) S.rw = Math.max(S.rw, (cur / 10 | 0) + 1); save(); endT = .9; P.win = k; P.got = got; }
+    else { burst(fx, fy, 40, 10, 200); if (res === 'crash') sfx('crash'); endT = .7; P.win = 0; } P.dead = true; }
+  function winScr() { const k = cur / 10 | 0, last = cur < 100 && cur % 10 === 9; let x = P.got ? '✦ Étoile cosmique collectée' : '';
+    if (last) x += (x ? '<br>' : '') + '🏆 Galaxie « ' + GAL[k].n + ' » terminée — récompense : ' + GAL[k].rw + (k < 9 ? '<br>Galaxie suivante débloquée !' : '');
+    if (cur < 100 && open(100 + k) && cnt(k) >= 7 && P.got) x += '<br>🔓 Niveau secret débloqué dans cette galaxie';
+    $('wt').textContent = cur === 99 ? 'Victoire ! Tu as conquis toutes les dimensions' : last ? 'Galaxie terminée !' : 'Niveau terminé'; $('wst').innerHTML = stars(P.win); $('wx').innerHTML = x;
+    $('bNext').textContent = cur >= 99 ? 'Carte' : 'Suivant'; show('win'); }
+
+  let acc = 0;
+  function update(dt) { clock += dt; acc += Math.min(dt, .05);
+    while (acc >= DT) { acc -= DT;
+      if (scr === 'play' && P && P.fly) { const r = step(L, P);
+        if (P.ev) { const e = P.ev; P.ev = 0; if (e === 3) L.rev = 1; sfx(e === 4 ? 'portal' : 'pick'); burst(P.x, P.y, 18, e === 4 ? 280 : e === 2 ? 45 : 320, 130); }
+        if (r) finish(r); else if (P.t > (L.lim || 14)) finish('time');
+        else if (Math.round(P.t / DT) % 4 === 0) { trail.push({ x: P.x, y: P.y }); if (trail.length > 70) trail.shift(); } } }
+    if (scr === 'play' && P) objt();
+    if (endT > 0 && (endT -= dt) <= 0) { endT = 0; if (P.win) winScr(); else resetProbe(); upd(); }
+    for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= .985; p.vy *= .985; p.l -= dt * .8; } parts = parts.filter(p => p.l > 0); }
+
+  /* Rendu */
+  const glow = (x, y, r, c, a) => { const q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, 'hsla(' + c + ',100%,65%,' + a + ')'); q.addColorStop(1, 'hsla(' + c + ',100%,50%,0)'); g.fillStyle = q; g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill(); };
+  const ball = (x, y, r, h, s, l) => { const q = g.createRadialGradient(x - r * .35, y - r * .35, r * .1, x, y, r); q.addColorStop(0, 'hsl(' + h + ',' + s + '%,' + (l + 25) + '%)'); q.addColorStop(1, 'hsl(' + h + ',' + s + '%,' + (l - 18) + '%)'); g.fillStyle = q; g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill(); };
+  const neb = (x, y, r, c) => { const q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, c); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, cv.width, cv.height); };
+  const poly = (x, y, r, n, rot) => { g.beginPath(); for (let i = 0; i < n; i++) { const a = rot + i / n * 6.2832; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } g.closePath(); };
+  function drawStar(s, t) { const p = 1 + Math.sin(t * 3) * .08; glow(s.x, s.y, s.r * 3.2 * p, 45, .5); g.save(); g.translate(s.x, s.y); g.rotate(t * .5); g.fillStyle = 'rgba(255,225,130,.55)';
+    for (let i = 0; i < 8; i++) { g.rotate(.7854); g.fillRect(-1.5, 0, 3, s.r * (i % 2 ? 1.6 : 2.2) * p); } g.restore(); ball(s.x, s.y, s.r * .75, 48, 100, 62); }
+
+  function draw(t) { const w = cv.width, h = cv.height, gh = L ? GAL[(L.idx % 100) / 10 | 0].h : 260; g.setTransform(1, 0, 0, 1, 0, 0);
+    const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#05071a'); q.addColorStop(1, '#0d0524'); g.fillStyle = q; g.fillRect(0, 0, w, h);
+    neb(w * .2, h * .3, w * .5, 'rgba(70,40,160,.25)'); neb(w * .85, h * .8, w * .45, 'hsla(' + gh + ',90%,40%,.16)'); g.fillStyle = '#fff';
+    for (const s of BG) { g.globalAlpha = .25 + .75 * Math.pow(Math.sin(t * 1.5 + s.ph), 2) * Math.min(s.z, 1); g.fillRect(((s.x * w - t * s.z * 5 * D) % w + w) % w, s.y * h, s.z * 1.4 * D, s.z * 1.4 * D); }
+    g.globalAlpha = 1; rot = h > w; // portrait : le terrain est pivoté de 90° pour remplir l'écran
+    if (rot) { sc = Math.min(w / H, h / W); ox = (w - H * sc) / 2; oy = (h - W * sc) / 2; g.setTransform(0, sc, -sc, 0, ox + H * sc, oy); }
+    else { sc = Math.min(w / W, h / H); ox = (w - W * sc) / 2; oy = (h - H * sc) / 2; g.setTransform(sc, 0, 0, sc, ox, oy); }
+    if (scr !== 'play' && scr !== 'win' || !L) { const c = { x: W / 2, y: H / 2 }; g.globalAlpha = .5; drawStar({ x: c.x, y: c.y, r: 26 }, t);
+      [[110, .5, 200, 14], [180, -.33, 270, 18], [250, .22, 90, 12]].forEach(o => { const a = t * o[1]; g.strokeStyle = 'rgba(255,255,255,.07)'; g.beginPath(); g.arc(c.x, c.y, o[0] * 1.2, 0, 6.2832); g.stroke();
+        const x = c.x + Math.cos(a) * o[0] * 1.2, y = c.y + Math.sin(a) * o[0] * 1.2; glow(x, y, o[3] * 2.2, o[2], .4); ball(x, y, o[3], o[2], 70, 50); }); g.globalAlpha = 1; return; }
+    const dark = L.sw && !L.rev;
+    for (const b of L.pl) { const c = pos(b, t);
+      if (b.bh) { glow(c.x, c.y, 70, 25, .35); g.fillStyle = '#000'; g.beginPath(); g.arc(c.x, c.y, b.r, 0, 6.2832); g.fill(); g.strokeStyle = 'hsl(30,100%,60%)'; g.lineWidth = 2.5;
+        for (let k = 0; k < 2; k++) { g.beginPath(); g.ellipse(c.x, c.y, b.r + 8 + k * 7, 5 + k * 3, t * .8 + k, 0, 6.2832); g.stroke(); } continue; }
+      const rep = b.m < 0, hue = rep ? 330 : b.ice ? 195 : b.m > 2 ? 40 : 185 + b.h * 90; glow(c.x, c.y, b.r * 2.4, hue, rep ? .3 : .38);
+      if (rep) { g.strokeStyle = 'hsla(330,100%,70%,' + (.5 - (t * .8 % 1) * .5) + ')'; g.lineWidth = 1.5; g.beginPath(); g.arc(c.x, c.y, b.r + (t * .8 % 1) * 40, 0, 6.2832); g.stroke(); }
+      ball(c.x, c.y, b.r, hue, b.ice ? 40 : rep ? 85 : 65, b.ice ? 78 : rep ? 45 : 50); if (b.ice) { g.strokeStyle = 'rgba(220,250,255,.8)'; g.lineWidth = 2; g.beginPath(); g.arc(c.x, c.y, b.r, 0, 6.2832); g.stroke(); } }
+    for (const o of L.cr) { g.fillStyle = 'rgba(120,230,255,.28)'; g.strokeStyle = '#a8f4ff'; g.lineWidth = 2; poly(o.x, o.y, o.r, 6, t * .2 + o.r); g.fill(); g.stroke(); }
+    for (const o of L.ob) { if (o.hid && !o.seen && !L.rev) continue; const p = pos(o, t); g.save(); g.translate(p.x, p.y); g.rotate(t * .4 + o.r);
+      g.fillStyle = o.hid ? '#5a3a6a' : '#6b5f66'; g.strokeStyle = 'rgba(255,120,100,.55)'; g.lineWidth = 1.5; g.beginPath();
+      for (let i = 0; i < 9; i++) { const a = i / 9 * 6.2832, rr = o.r * (.82 + .18 * Math.sin(i * 2.7 + o.r)); g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } g.closePath(); g.fill(); g.stroke(); g.restore(); }
+    for (const p of L.po) { const hue = 270 + p.i * 80; glow(p.x, p.y, 38, hue, .45); g.strokeStyle = 'hsl(' + hue + ',100%,70%)'; g.lineWidth = 2.5;
+      for (let k = 0; k < 3; k++) { g.beginPath(); g.ellipse(p.x, p.y, 20 - k * 5, 8 - k * 2, t * 2 + k, 0, 6.2832); g.stroke(); } }
+    if (L.sw) { const on = P.sw || L.rev; glow(L.sw.x, L.sw.y, 26, on ? 140 : 50, .6); ball(L.sw.x, L.sw.y, 9, on ? 140 : 50, 90, 55); }
+    L.cs.forEach((c, i) => { if (P.cm >> i & 1) return; const bob = Math.sin(t * 3 + i) * 2;
+      if (c.b) { g.fillStyle = '#ffd479'; g.font = '22px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('✦', c.x, c.y + bob); }
+      else { glow(c.x, c.y, 20, 310, .5); g.fillStyle = '#ff7ae6'; poly(c.x, c.y + bob, 9, 4, t); g.fill(); } });
+    if (dark && !(P.sw)) { g.strokeStyle = 'rgba(255,230,150,.25)'; g.lineWidth = 2; g.setLineDash([3, 6]); g.beginPath(); g.arc(L.star.x, L.star.y, 24, 0, 6.2832); g.stroke(); g.setLineDash([]); } else drawStar(L.star, t);
+    if (dark) { const q = g.createRadialGradient(P.x, P.y, 90, P.x, P.y, 300); q.addColorStop(0, 'rgba(2,3,12,0)'); q.addColorStop(1, 'rgba(2,3,12,.82)'); g.fillStyle = q; g.fillRect(0, 0, W, H); }
+    g.lineWidth = 1; g.strokeStyle = 'rgba(255,255,255,.2)'; g.beginPath(); g.arc(L.start.x, L.start.y, 15, 0, 6.2832); g.stroke();
+    g.lineCap = 'round'; for (let i = 1; i < trail.length; i++) { g.strokeStyle = 'hsla(' + phue() + ',100%,75%,' + i / trail.length * .6 + ')'; g.lineWidth = 1 + i / trail.length * 3; g.beginPath(); g.moveTo(trail[i - 1].x, trail[i - 1].y); g.lineTo(trail[i].x, trail[i].y); g.stroke(); }
+    if (aim && !P.fly) { const v = aimVec(); if (v.len >= 15) { const s = newState(L, v.ang, v.pw); g.fillStyle = '#fff';
+      for (let i = 0; i < 60; i++) { if (step(L, s)) break; if (i % 4 === 0) { g.globalAlpha = 1 - i / 60; g.beginPath(); g.arc(s.x, s.y, 2, 0, 6.2832); g.fill(); } }
+      g.globalAlpha = 1; g.strokeStyle = 'rgba(255,255,255,.35)'; g.setLineDash([4, 6]); g.beginPath(); g.moveTo(L.start.x, L.start.y); g.lineTo(L.start.x - Math.cos(v.ang) * v.len, L.start.y - Math.sin(v.ang) * v.len); g.stroke(); g.setLineDash([]); } }
+    if (!P.dead) { glow(P.x, P.y, 22, phue(), .7); ball(P.x, P.y, PR + 1, phue() + 5, 100, 70); }
+    g.globalCompositeOperation = 'lighter'; for (const p of parts) { g.fillStyle = 'hsla(' + p.c + ',100%,65%,' + Math.max(p.l, 0) + ')'; g.fillRect(p.x, p.y, p.s, p.s); } g.globalCompositeOperation = 'source-over'; }
+
+  function resize() { D = Math.min(devicePixelRatio || 1, 2); cv.width = innerWidth * D; cv.height = innerHeight * D; }
+  addEventListener('resize', resize); resize(); show('menu');
+  let last = 0; (function loop(ms) { const t = ms / 1000; update(last ? t - last : 0); last = t; draw(t); requestAnimationFrame(loop); })(0);
+  window.__o = { start, launch, S: () => ({ scr, tries, P, L }) };
+}
+
+</script>
+</body>
+</html>
